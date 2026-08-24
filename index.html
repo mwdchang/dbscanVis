@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive DBSCAN clustering algorithm visualization. Adjust distance and cluster-size parameters and watch clusters form in real time.">
+  <meta name="author" content="mwdchang">
+  <meta name="theme-color" content="#f8f6f3">
+  <title>DBSCAN – Clustering Visualization</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-size: 0.925rem;
+      line-height: 1.6;
+      color: #2c2c2c;
+      background: #f8f6f3;
+      padding: 1.5rem clamp(1rem, 4vw, 3rem);
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 1.5rem;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: #1a1a1a;
+    }
+
+    header p {
+      margin-top: 0.35rem;
+      color: #555;
+      max-width: 56ch;
+    }
+
+    header p a {
+      color: #2a7a5a;
+      text-decoration: none;
+      border-bottom: 1px solid transparent;
+      transition: border-color 0.2s;
+    }
+    header p a:hover {
+      border-bottom-color: #2a7a5a;
+    }
+
+    /* ---------- Controls ---------- */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.25rem 2.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .control-group {
+      flex: 1 1 200px;
+    }
+
+    .control-group label {
+      display: block;
+      font-weight: 500;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #777;
+      margin-bottom: 0.3rem;
+    }
+
+    .control-group .value {
+      font-weight: 600;
+      color: #2a7a5a;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #ddd;
+      border-radius: 3px;
+      outline: none;
+      margin-top: 0.35rem;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #2a7a5a;
+      border: 2px solid #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #2a7a5a;
+      border: 2px solid #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+      cursor: pointer;
+    }
+
+    /* ---------- Visualization ---------- */
+    .vis-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+      align-items: flex-start;
+    }
+
+    .panel {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      padding: 1rem;
+    }
+
+    .panel-scatter {
+      flex: 1 1 320px;
+      min-width: 0;
+    }
+
+    .panel-bars {
+      flex: 1 1 280px;
+      min-width: 0;
+    }
+
+    .panel-title {
+      font-size: 0.75rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #999;
+      margin-bottom: 0.5rem;
+    }
+
+    #canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    #summary {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    footer {
+      margin-top: 2rem;
+      font-size: 0.78rem;
+      color: #aaa;
+      text-align: center;
+    }
+    footer a {
+      color: #888;
+      text-decoration: none;
+    }
+    footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>DBSCAN – Clustering Visualization</h1>
+  <p>
+    Density-based clustering implemented per the
+    <a href="https://en.wikipedia.org/wiki/DBSCAN" target="_blank" rel="noopener">Wikipedia algorithm</a>.
+    Hover over the bars to trace how each cluster is formed. Adjust the sliders to
+    change the neighbourhood radius (<em>ε</em>) and minimum cluster size.
+  </p>
+</header>
+
+<div class="controls">
+  <div class="control-group">
+    <label for="sizeSlider">Min cluster size: <span id="sizeLabel" class="value">4</span></label>
+    <input id="sizeSlider" type="range" min="2" max="25" value="4">
+  </div>
+  <div class="control-group">
+    <label for="distSlider">Neighbourhood ε: <span id="distLabel" class="value">20</span></label>
+    <input id="distSlider" type="range" min="5" max="50" value="20">
+  </div>
+</div>
+
+<div class="vis-container">
+  <div class="panel panel-scatter">
+    <div class="panel-title">Point cloud</div>
+    <svg id="canvas"></svg>
+  </div>
+  <div class="panel panel-bars">
+    <div class="panel-title">Cluster sizes</div>
+    <svg id="summary"></svg>
+  </div>
+</div>
+
+<footer>
+  <a href="https://github.com/mwdchang/dbscanVis">View source on GitHub</a>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script type="module">
+import { DBSCAN } from './dbscan.js';
+
+// ---------- Config ----------
+const W = 300;
+const H = 300;
+const NUM_POINTS = 200;
+const PADDING = 10;
+
+const colourScale = d3.scaleOrdinal(d3.schemeTableau10);
+
+// ---------- State ----------
+let dataPoints = [];
+let clusters = [];
+let lineages = [];
+let vis;
+
+// ---------- Generate random points ----------
+function initPoints() {
+  dataPoints = [];
+  for (let i = 0; i < NUM_POINTS; i++) {
+    dataPoints.push({
+      id: i,
+      x: PADDING + Math.random() * (W - 2 * PADDING),
+      y: PADDING + Math.random() * (H - 2 * PADDING),
+      isVisited: false,
+      isClustered: false,
+    });
+  }
+}
+
+// ---------- Canvas ----------
+function initCanvas() {
+  vis = d3.select('#canvas')
+    .attr('viewBox', `0 0 ${W} ${H}`)
+    .attr('preserveAspectRatio', 'xMidYMid')
+    .append('g');
+
+  vis.append('rect')
+    .attr('width', W)
+    .attr('height', H)
+    .attr('rx', 6)
+    .style('fill', '#fcfcfc')
+    .style('stroke', '#d0d0d0');
+
+  vis.selectAll('.point')
+    .data(dataPoints)
+    .enter()
+    .append('circle')
+    .classed('point', true)
+    .attr('cx', (d) => d.x)
+    .attr('cy', (d) => d.y)
+    .attr('r', 4)
+    .style('opacity', 0.55)
+    .style('stroke-opacity', 0.75)
+    .style('fill', '#fff')
+    .style('stroke', '#666');
+}
+
+// ---------- DBSCAN integration ----------
+function runClustering() {
+  const eps = +d3.select('#distSlider').node().value;
+  const minPoints = +d3.select('#sizeSlider').node().value;
+
+  d3.select('#distLabel').text(eps);
+  d3.select('#sizeLabel').text(minPoints);
+
+  const scanner = new DBSCAN(dataPoints, { eps, minPoints });
+  const result = scanner.run();
+
+  clusters = result.clusters;
+  lineages = result.lineages;
+}
+
+// ---------- Colour clusters & draw bars ----------
+function renderClusters() {
+  // Colour the scatter points
+  const inCluster = vis.selectAll('.point')
+    .filter((d) => d.clusterIndex !== undefined);
+
+  vis.selectAll('.point')
+    .filter((d) => d.clusterIndex === undefined)
+    .transition().duration(120)
+    .style('fill', '#ddd')
+    .style('opacity', 0.45);
+
+  inCluster.transition().duration(120)
+    .style('fill', (d) => colourScale(d.clusterIndex))
+    .style('opacity', 0.85);
+
+  // ---------- Bar chart ----------
+  d3.select('#summary').selectAll('*').remove();
+
+  const barH = 20;
+  const svgH = clusters.length * (barH + 2) + 20;
+
+  const summary = d3.select('#summary')
+    .attr('viewBox', `0 0 300 ${svgH}`)
+    .attr('preserveAspectRatio', 'xMinYMin')
+    .append('g')
+    .attr('transform', 'translate(0, 8)');
+
+  // Vertical accent line
+  summary.append('rect')
+    .attr('x', 2)
+    .attr('y', 0)
+    .attr('width', 2)
+    .attr('height', clusters.length * (barH + 2) + 4)
+    .attr('rx', 1)
+    .style('fill', '#ccc');
+
+  const bars = summary.selectAll('.bar')
+    .data(clusters)
+    .enter()
+    .append('rect')
+    .classed('bar', true)
+    .attr('x', 6)
+    .attr('y', (_, i) => 2 + i * (barH + 2))
+    .attr('width', 1)
+    .attr('height', barH)
+    .attr('rx', 3)
+    .style('fill', (_, i) => colourScale(i))
+    .style('cursor', 'pointer');
+
+
+  const MULT = 2.2;
+  bars.transition().duration(250)
+    .attr('width', (d) => d.length * MULT)
+    .end().then(() => {
+      // Count labels
+      summary.selectAll('.bar-label')
+        .data(clusters)
+        .enter()
+        .append('text')
+        .classed('bar-label', true)
+        .attr('x', (d) => 10 + d.length * MULT)
+        .attr('y', (_, i) => 2 + i * (barH + 2) + barH / 2)
+        .attr('dy', '0.35em')
+        .attr('font-size', '11px')
+        .attr('fill', '#888')
+        .text((d) => d.length);
+    });
+
+  // Hover interaction – show lineage paths
+  bars.on('mouseover', function (event, d) {
+    const cidx = clusters.indexOf(d);
+    d3.select(this).style('stroke', '#333').style('stroke-width', 1.5);
+
+    const matching = lineages.filter((l) => l.index === cidx);
+    const seen = {};
+
+    for (const level of matching) {
+      const point = level.start;
+      seen[point.id] = true;
+
+      const children = level.children.filter(
+        (c) => c.clusterIndex === cidx && !seen[c.id]
+      );
+
+      for (const c of children) {
+        seen[c.id] = true;
+        vis.append('path')
+          .classed('lineage', true)
+          .attr('d', `M${point.x},${point.y}L${c.x},${c.y}`)
+          .attr('stroke', '#555')
+          .attr('stroke-opacity', 0.4)
+          .attr('stroke-width', 1);
+      }
+    }
+  });
+
+  bars.on('mouseout', function () {
+    d3.select(this).style('stroke', 'none');
+    vis.selectAll('.lineage').remove();
+  });
+}
+
+// ---------- Wiring ----------
+function update() {
+  runClustering();
+  renderClusters();
+}
+
+d3.select('#sizeSlider').on('input', update);
+d3.select('#distSlider').on('input', update);
+
+// Boot
+initPoints();
+initCanvas();
+update();
+</script>
+</body>
+</html>
